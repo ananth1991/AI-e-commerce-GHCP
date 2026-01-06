@@ -32,3 +32,24 @@ def faq_lookup(question: str) -> Dict[str, Any]:
         if question.lower() in entry["question"].lower():
             return {"status": "ok", "result": {"answer": entry["answer"], "confidence": entry["confidence"]}}
     return {"status": "ok", "result": {"answer": "Sorry, I don't know.", "confidence": 0.0}}
+
+
+def pylance_check_code(code: str, url: str) -> Dict[str, Any]:
+    """Send code to a Pylance-style MCP endpoint and return diagnostics.
+
+    Expected MCP contract: POST {url}/invoke with body {action: "diagnostics", args: {code: ...}}
+    Returns a dict with the MCP response (status/result).
+    """
+    import httpx
+
+    payload = {"action": "diagnostics", "args": {"code": code}, "meta": {}}
+    try:
+        resp = httpx.post(f"{url.rstrip('/')}/invoke", json=payload, timeout=5.0)
+    except Exception as e:
+        return {"status": "error", "error": {"code": "network_error", "msg": str(e)}}
+
+    if resp.status_code != 200:
+        return {"status": "error", "error": {"code": "http_error", "msg": f"Status code {resp.status_code}"}}
+
+    data = resp.json()
+    return data
